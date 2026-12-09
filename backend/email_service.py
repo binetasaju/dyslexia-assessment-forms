@@ -97,8 +97,21 @@ def read_status(session_dir: Path):
 
 
 def is_sent(session_dir: Path):
+    """True when the session needs no more emailing: sent, or deliberately skipped
+    (python app.py --skip-pending) because the data was collected another way."""
     status = read_status(session_dir)
-    return bool(status and status.get("status") == "SENT")
+    return bool(status and status.get("status") in ("SENT", "SKIPPED"))
+
+
+def mark_skipped(session_dir: Path):
+    """Stop asking to email this session. The saved files are not touched."""
+    previous = read_status(session_dir) or {}
+    data = {**previous,
+            "status": "SKIPPED",
+            "message": "Marked as not needing email (data collected directly from this laptop).",
+            "skipped_at": datetime.now().isoformat(timespec="seconds"),
+            "previous_status": previous.get("status")}
+    (Path(session_dir) / STATUS_FILE).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
 def _write_status(session_dir: Path, status, message, cfg, zip_names):
