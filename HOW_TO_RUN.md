@@ -208,7 +208,8 @@ All files are kept locally. Nothing is ever auto-deleted.
 
 | Problem | Fix |
 |---|---|
-| `python` not found (Windows) | Install Python from python.org and tick **"Add python.exe to PATH"**. Or use `py` instead of `python`. |
+| `python` not found / "run without arguments to install from the Microsoft Store" (Windows) | Python is not installed — that message comes from a Store placeholder. Run `winget install Python.Python.3.12` (or install from python.org and tick **"Add python.exe to PATH"**), reopen the terminal, and use `py` instead of `python`. |
+| `venv/bin/pip` not found, or venv errors after copying the project from macOS/Linux | The `venv` folder only works on the OS that created it. Delete `backend\venv` and run `start.bat` again (it also does this automatically). On Windows the paths are `venv\Scripts\...`, not `venv/bin/...`. |
 | PowerShell blocks `Activate.ps1` | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, then try again. |
 | Port 5000 already in use | Set `PORT=5050` in `backend/.env` and open `http://localhost:5050`. |
 | "The assessment server is not running" | The terminal/server was closed. Run `start.bat` / `./start.sh` again. |

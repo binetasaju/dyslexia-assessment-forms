@@ -11,6 +11,7 @@ Usage:
   python app.py                 start the website
   python app.py --test-email    send a test email using backend/.env
   python app.py --send-pending  email every saved session that has not been emailed yet
+  python app.py --skip-pending  stop asking to email the sessions saved so far (files are kept)
 """
 
 import json
@@ -263,6 +264,18 @@ def send_pending():
     print("Done." if not failed else f"{failed} still not sent – the files are safe, try again later.")
 
 
+def skip_pending():
+    """Mark every not-yet-emailed session as SKIPPED. Nothing is deleted."""
+    pending = pending_sessions()
+    if not pending:
+        print("Nothing to skip - every saved session is already emailed or skipped.")
+        return
+    for session_dir in pending:
+        email_service.mark_skipped(session_dir)
+        print(f"  {session_dir.parent.name} {session_dir.name}: will not be emailed (files kept)")
+    print(f"{len(pending)} session(s) marked as not needing email.")
+
+
 def print_startup_info():
     cfg = email_service.get_config()
     port = int(os.getenv("PORT", "5000"))
@@ -294,6 +307,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if "--send-pending" in sys.argv:
         send_pending()
+        sys.exit(0)
+    if "--skip-pending" in sys.argv:
+        skip_pending()
         sys.exit(0)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
