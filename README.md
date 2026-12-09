@@ -52,6 +52,8 @@ assessment_test/
 ├── start.bat               ← Windows: double-click to install + run
 ├── start.sh                ← macOS/Linux: ./start.sh to install + run
 ├── README.md
+├── RUN.md                  ← short "how to start it" card (Windows + macOS/Linux)
+├── HOW_TO_RUN.md           ← longer setup guide
 ├── PROTOCOL_REVIEW.md      ← protocol inconsistencies + what the researcher must confirm
 ├── .gitignore
 ├── backups/                ← copy of the previous (v1) version
@@ -73,7 +75,9 @@ assessment_test/
 
 ## 3. Quick start (easiest – for you and your friends)
 
-**Windows:** double-click `start.bat`.
+**Windows:** double-click `start.bat` (or run `.\start.bat` in PowerShell from the project folder).
+If Python is not installed yet, install it first with `winget install Python.Python.3.12` (or from python.org,
+ticking **"Add python.exe to PATH"**), then reopen the terminal.
 
 **macOS / Linux:** open a terminal in the project folder and run:
 
@@ -83,40 +87,36 @@ assessment_test/
 
 The script creates a virtual environment, installs the dependencies, creates `backend/.env` (first time only),
 starts the server and opens **http://localhost:5000** in the browser.
+Keep the server window open while assessing; closing it stops the website.
+
+> `backend/venv` only works on the operating system that created it. Never copy it between Windows and
+> macOS/Linux. `start.bat` notices a non-Windows venv and rebuilds it automatically.
 
 ## 4. Manual installation (exact commands)
 
+**Windows (PowerShell)**
+
+```powershell
+cd backend
+py -3 -m venv venv
+venv\Scripts\python -m pip install -r requirements.txt
+Copy-Item .env.example .env      # first time only - do not overwrite a filled-in .env
+venv\Scripts\python app.py
+```
+
+**macOS / Linux**
+
 ```bash
 cd backend
-python -m venv venv
+python3 -m venv venv
+venv/bin/pip install -r requirements.txt
+cp .env.example .env             # first time only
+venv/bin/python app.py
 ```
 
-Activate the virtual environment:
-
-```bash
-# Windows (Command Prompt / PowerShell)
-venv\Scripts\activate
-
-# macOS / Linux
-source venv/bin/activate
-```
-
-Install the dependencies and create the settings file:
-
-```bash
-pip install -r requirements.txt
-
-# Windows
-copy .env.example .env
-# macOS / Linux
-cp .env.example .env
-```
-
-Run:
-
-```bash
-python app.py
-```
+The commands in the rest of this README are written as `python app.py ...`. On Windows use
+`venv\Scripts\python app.py ...` and on macOS/Linux `venv/bin/python app.py ...` (both from the `backend` folder),
+or activate the venv first (`venv\Scripts\activate` / `source venv/bin/activate`).
 
 Open in Chrome/Edge:
 
@@ -237,15 +237,18 @@ EMAIL_FROM=
 
 `ADMIN_EMAIL` can hold several addresses separated by commas.
 
-5. Test it (server does not need to be running):
+5. **Restart the server** (close its window and run `start.bat` / `./start.sh` again). `.env` is only read when the
+   server starts, so edits do nothing until then.
+6. Test it (server does not need to be running):
 
-```bash
+```powershell
 cd backend
-# activate venv first (see section 4)
-python app.py --test-email
+venv\Scripts\python app.py --test-email      # macOS/Linux: venv/bin/python app.py --test-email
 ```
 
-You should see `{'status': 'SENT', ...}` and receive a test email.
+You should see `{'status': 'SENT', ...}` and receive a test email. If you see
+*"Email is not configured: ... is empty"*, those lines in `.env` are blank. If you see *"Login failed"*, the
+password is not a valid App Password for the `SMTP_USERNAME` account.
 
 ### 7.2 What the email contains
 
@@ -281,9 +284,22 @@ cd backend
 python app.py --send-pending
 ```
 
-Each session's `email_status.json` records the result. Sessions with `"status": "SENT"` are skipped;
-everything else (`FAILED`, `NOT_CONFIGURED`, `DISABLED`, or a missing status file) is sent.
+Each session's `email_status.json` records the result. Sessions with `"status": "SENT"` or `"SKIPPED"` are left
+alone; everything else (`FAILED`, `NOT_CONFIGURED`, `DISABLED`, or a missing status file) is sent.
 Instead of the command you can also click **Send pending emails now** on the start page.
+
+### 7.4 Don't want to email old sessions?
+
+If the data of the sessions saved so far was already collected another way (e.g. copied from the laptop), stop
+the "not emailed yet" warning for them without sending anything:
+
+```bash
+cd backend
+python app.py --skip-pending
+```
+
+This marks them `SKIPPED` in `email_status.json`. **No files are deleted**, and sessions saved afterwards are
+emailed normally. Restart the server afterwards if it is running.
 
 ## 8. Running it on your friends' laptops
 
@@ -295,6 +311,24 @@ Each laptop saves its **own** copy locally and emails the **same** administrator
 3. Change `STATION_NAME` on each laptop (e.g. `Laptop-2`, `Friend-Ravi`) so you can tell which laptop sent each email.
 4. Make sure each laptop uses **different Child IDs** (e.g. agree on ranges: Laptop-1 uses CH001–CH099, Laptop-2 uses CH100–CH199).
 5. They run `start.bat` (Windows) or `./start.sh` (macOS/Linux) and run `python app.py --test-email` once.
+
+### Getting code changes onto the other laptops
+
+`git pull` only brings changes that were **committed and pushed to `main`**. Changes left uncommitted, or pushed on
+another branch and not merged yet, will not show up on a friend's laptop.
+
+```bash
+# laptop where the code was changed
+git add -A
+git commit -m "describe the change"
+git push                      # if pushed to a branch: merge the pull request on GitHub
+
+# every other laptop (project folder)
+git pull
+```
+
+Then restart the server there and reload the page. `git status` prints `behind` when a laptop is missing changes.
+`.env` is never sent by git, so email settings must be shared separately (step 2).
 
 ## 9. Changing assessment content
 
@@ -330,14 +364,17 @@ recorded in `PROTOCOL_REVIEW.md` section 2. Each session saves the grid id, sour
 
 | Problem | Fix |
 |---|---|
-| `python` not found (Windows) | Install Python from python.org and tick **"Add python.exe to PATH"**. Or use `py` instead of `python`. |
+| `python` not found / "run without arguments to install from the Microsoft Store" (Windows) | Python is not installed; that is a Store placeholder. Run `winget install Python.Python.3.12` (or install from python.org, ticking **"Add python.exe to PATH"**), reopen the terminal, use `py` instead of `python`. |
+| `venv/bin/pip` not found on Windows | Windows paths are `venv\Scripts\...`. If the venv was copied from macOS/Linux, delete `backend\venv` and run `start.bat`. |
+| Code changes don't appear on a friend's laptop | They were not pushed to `main`, or the friend didn't `git pull` and restart. See section 8. |
+| "N saved assessments have not been emailed yet" for data you don't need emailed | `python app.py --skip-pending` (section 7.4), then restart the server. |
 | `venv\Scripts\activate` blocked in PowerShell | Run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`, or use Command Prompt. |
 | "Address already in use" / port 5000 busy (macOS AirPlay uses 5000) | Set `PORT=5050` in `backend/.env` and open `http://localhost:5050`. |
 | "Microphone access is required…" | See section 5. Also close Zoom/Teams if they are using the mic. |
 | "The assessment server is not running" | The black server window was closed. Run `start.bat` / `python app.py` again. |
 | Submit says "Could not reach the assessment server" | Restart the server **without closing the browser tab**, then click Submit again. Recordings live in the page until submitted. |
 | Email: "login failed" | Use a Gmail **App Password** (section 7.1), not the normal password. Check `SMTP_USERNAME`. |
-| Email: "Email is not configured" | A value in `.env` is empty. The message tells you which one. Restart the server after editing `.env`. |
+| Email: "Email is not configured" | A value in `.env` is empty (`.env` is not copied by git, so each laptop needs its own). The message tells you which one. Restart the server after editing `.env`. |
 | Email failed (no internet) | Data is saved. Use **Retry Email** later or `python app.py --send-pending`. |
 | Recording is silent | Check the system input device and use **Test Microphone** on the first page (the green bar should move). |
 
